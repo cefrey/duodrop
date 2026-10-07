@@ -1,0 +1,50 @@
+# DuoDrop WebSocket protokolü (v1)
+
+Bağlantı: `wss://<host>/ws?token=<JWT>`. JWT, `POST /auth/google` (veya geliştirmede `POST /auth/dev`) ile alınır.
+Her mesaj tek bir JSON nesnesidir, `t` alanı mesaj tipidir.
+
+## Tahta gösterimi
+- Tahta `11 x 22` (üstteki 2 satır gizli; görünür alan 11×20). `board` alanı 242 karakterlik bir dizgedir, satır satır yukarıdan aşağıya.
+- `.` boş hücredir. Büyük harf (`IOTSZJL`) oyuncu 0'ın, küçük harf oyuncu 1'in yerleştirdiği hücredir.
+- `gems` alanı aynı boyutta bir dizgedir: `*` o karede elmas var, `.` yok.
+- Parça: `{ type, x, y, rot, owner, diamond, gemCell }`. Hücre konumları `pieces.ts` / `pieces.dart` tablosundan hesaplanır. `gemCell` (0-3) elmaslı karenin rot 0 tablosundaki sırasıdır; döndürülmüş konumu `gemCellOf(type, rot, gemCell)` verir.
+
+## İstemci → Sunucu
+| t | alanlar | açıklama |
+|---|---|---|
+| `queue` | `mode: 'versus'\|'coop'` | rastgele eşleşme kuyruğuna gir (level'a yakın olan önce) |
+| `cancelQueue` | | kuyruktan çık |
+| `createRoom` | `mode` | özel oda aç, yanıtta 6 haneli `code` gelir |
+| `joinRoom` | `code` | koda göre odaya katıl |
+| `input` | `seq: number, a: 'L'\|'R'\|'CW'\|'CCW'\|'SD'\|'HD'` | yalnızca sırası gelen oyuncu gönderebilir |
+| `leave` | | maçtan/odadan çık (rekabette hükmen kaybeder) |
+| `ping` | | |
+
+## Sunucu → İstemci
+| t | alanlar | açıklama |
+|---|---|---|
+| `hello` | `user` | bağlantı kabul edildi |
+| `queued` | `mode` | |
+| `roomCreated` | `code, mode` | |
+| `matchStart` | `matchId, mode, you: 0\|1, players[2], state` | `state` = tam durum (aşağıda) |
+| `ack` | `seq, ok, piece` | aktif oyuncuya; `ok=false` ise istemci `piece`'e geri döner |
+| `piece` | `piece, idx` | parça hareket etti (girdi veya yerçekimi); her iki oyuncuya |
+| `locked` | `state, lock` | parça kilitlendi; `lock = { owner, cleared, points, diamondPlaced, gems, combo, gameOver }` (`gems`: bu kilitlenmede toplanan elmas) |
+| `opponent` | `connected: boolean` | rakibin bağlantı durumu |
+| `gameOver` | `reason, rewards[2], scores, diamonds` | `reason`: `topout` \| `abandon` \| `leave` |
+| `error` | `code, msg` | |
+| `pong` | | |
+
+`state`: `{ board, gems, piece, idx, active, queue, scores, diamonds, combos, lines, gravityMs }`
+
+## Kurallar
+- Parça `idx` için aktif oyuncu `idx % 2`.
+- Puan: tek seferde silinen satır sayısına göre 10 / 30 / 60 / 100 × kombo çarpanı 2^(kombo-1) (en fazla x32). Düşürme puan vermez. Maç içinde level yoktur: oyun her 25 parçada bir ~%8 hızlanır (en sonda 10 kat). Level yalnızca oyuncu profilinde, tecrübeyle artar.
+- Kombo: her oyuncunun kendi serisi. Oyuncunun parçası satır silerse serisi 1 artar. Seri sürerken oyuncu üst üste 2 elinde satır silemezse seri 0'a döner (tek kaçırma seriyi bozmaz). Rakibin parçaları seriyi etkilemez.
+- Delici tek kare (`type: 'X'`): ~%1,5 olasılıkla rastgele gelir (7-bag dışında). Dolu karelerin içinden geçer ve sütundaki en alttaki boş kareye iner; döndürülemez, tamamen dolu sütuna kaydırılamaz. Her zaman elmastır ("elmas joker"): kapattığı satırı silen elması alır.
+- Elmaslı kare parçayla birlikte döner; oyuncu elması kolay silinecek satıra (hücum) ya da rakibin zor tamamlayacağı satıra (savunma) koyabilir.
+- Elmaslı parçada elmas rastgele seçilmiş **tek bir karededir**. Parça yerleşince elmas tahtada kalır; yerleştirene bir şey kazandırmaz.
+- Elmaslı karenin bulunduğu satırı silen oyuncu (o satırı tamamlayan parçayı koyan) elması alır. Maç bitince tahtada kalan elmaslar kimseye gitmez.
+- Rekabet (`versus`): satırı tamamlayan parçayı yerleştiren oyuncu puanı ve o satırlardaki elmasları alır.
+- İşbirliği (`coop`): maç sonunda iki oyuncu da toplam puanı ve toplam elması alır.
+- Bağlantı koparsa 15 sn yeniden bağlanma süresi vardır. Bu sürede kopan oyuncunun parçaları yerçekimiyle düşer. Süre dolarsa maç `abandon` ile biter.
