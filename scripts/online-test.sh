@@ -5,6 +5,8 @@
 #  3) uygulamadaki "Sunucu adresi" alanına yazılacak https adresini yazdırır
 # Ctrl+C ile ikisi de kapanır.
 set -euo pipefail
+# Türkçe yerel ayarda grep'in [a-z] aralıkları beklenmedik davranıyor; adres bulunamıyordu
+export LC_ALL=C
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CLOUDFLARED="${CLOUDFLARED:-$HOME/development/bin/cloudflared}"
 LOG=/tmp/duodrop-server.log
@@ -24,16 +26,19 @@ trap 'kill $SERVER_PID $TUNNEL_PID 2>/dev/null || true' EXIT
 until curl -fs http://127.0.0.1:8080/health >/dev/null; do sleep 0.3; done
 echo "Sunucu hazır (log: $LOG)"
 
+# Tünel önce bağlantı testleri yapar; adres bazen 30+ sn sonra gelir
+echo "Tünel açılıyor (en fazla 2 dk)..."
 URL=""
-for _ in $(seq 1 60); do
-  URL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" | head -1 || true)
+for _ in $(seq 1 240); do
+  URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.trycloudflare\.com' "$TUNNEL_LOG" | grep -v '//api\.' | head -1 || true)
   [ -n "$URL" ] && break
+  kill -0 "$TUNNEL_PID" 2>/dev/null || break
   sleep 0.5
 done
-[ -n "$URL" ] || { echo "Tünel açılamadı, log: $TUNNEL_LOG"; exit 1; }
+[ -n "$URL" ] || { echo "Tünel açılamadı. Son satırlar ($TUNNEL_LOG):"; tail -n 15 "$TUNNEL_LOG"; exit 1; }
 
 # Tünelin DNS'i birkaç saniyede yayılır
-for _ in $(seq 1 30); do curl -fs "$URL/health" >/dev/null 2>&1 && break; sleep 1; done
+for _ in $(seq 1 60); do curl -fs "$URL/health" >/dev/null 2>&1 && break; sleep 1; done
 
 echo
 echo "=============================================="
