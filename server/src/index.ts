@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 import { WebSocketServer } from 'ws';
-import { MemoryUserStore, User } from './auth/users.js';
+import { SqliteUserStore, User } from './auth/users.js';
 import { signSession, verifyGoogleIdToken, verifySession } from './auth/tokens.js';
 import { Hub } from './net/hub.js';
 
@@ -9,14 +9,18 @@ const JWT_SECRET = process.env.JWT_SECRET ?? (process.env.NODE_ENV === 'producti
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ?? '').split(',').filter(Boolean);
 const DEV_AUTH = process.env.DEV_AUTH === '1';
 const DIAMOND_PERMILLE = Number(process.env.DIAMOND_PERMILLE ?? 30);
+const DB_PATH = process.env.DB_PATH ?? 'data/duodrop.db';
 
 if (!JWT_SECRET) throw new Error('JWT_SECRET gerekli');
 
-export function buildServer() {
-  const users = new MemoryUserStore();
+export function buildServer(opts: { dbPath?: string } = {}) {
+  const users = new SqliteUserStore(opts.dbPath ?? DB_PATH);
   const hub = new Hub(undefined, {
     diamondPermille: DIAMOND_PERMILLE,
-    onMatchEnd: (r) => app.log.info({ match: r }, 'match ended'),
+    onMatchEnd: (r) => {
+      app.log.info({ match: r }, 'match ended');
+      return users.recordMatch(r);
+    },
   });
   const app = Fastify({ logger: true });
 
@@ -85,6 +89,7 @@ export function buildServer() {
   app.addHook('onClose', async () => {
     hub.stop();
     wss.close();
+    users.close();
   });
   return app;
 }

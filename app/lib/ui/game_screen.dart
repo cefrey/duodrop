@@ -348,12 +348,68 @@ class _GameScreenState extends State<GameScreen> {
                   _reward(Icons.diamond, AppColors.diamond, '+${mine.diamonds}', 'elmas'),
                 ],
               ),
+              const SizedBox(height: 20),
+              _xpBar(),
               const SizedBox(height: 24),
               FilledButton(onPressed: widget.session.leaveMatch, child: const Text('Ana Sayfa')),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// Sunucu sonucu kaydedince gelen XP / level bilgisi
+  Widget _xpBar() {
+    final p = m.progress;
+    if (p == null) {
+      return const SizedBox(height: 44, child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+    }
+    return Column(
+      children: [
+        if (p.leveledUp)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'LEVEL ATLADIN!  Lv ${p.level}',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.neon),
+            ),
+          ),
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.circular(6)),
+              child: Text(
+                'Lv ${p.level}',
+                style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 12),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: p.xp / p.xpNext),
+                  duration: const Duration(milliseconds: 900),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, v, _) => LinearProgressIndicator(
+                    value: v,
+                    minHeight: 8,
+                    backgroundColor: AppColors.surfaceHi,
+                    color: AppColors.gold,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '+${p.xpGained} XP',
+              style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.gold),
+            ),
+          ],
+        ),
+      ],
     );
   }
 

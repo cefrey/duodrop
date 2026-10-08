@@ -46,7 +46,15 @@ void paintStyle(Canvas c, Offset o, CreatureStyle style, Color me, Color opp) {
       final ch = rows[y][x];
       if (ch == '.') continue;
       final r = Rect.fromLTWH(bx + x * s, by + (5 + y) * s, s, s);
-      drawCreature(c, r, ch == 'o' ? me : opp, look: look(r), diamond: x == 4 && y == 1, blink: x == 9 && y == 2 ? 1 : 0, t: 0.25);
+      drawCreature(
+        c,
+        r,
+        ch == 'o' ? me : opp,
+        look: look(r),
+        diamond: x == 4 && y == 1,
+        blink: x == 9 && y == 2 ? 1 : 0,
+        t: 0.25,
+      );
     }
   }
   for (final (x, y) in [(6, 0), (5, 1), (6, 1), (7, 1)]) {

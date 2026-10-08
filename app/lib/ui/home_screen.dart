@@ -57,7 +57,7 @@ class _Header extends StatelessWidget {
     final u = session.user;
     final level = u?.level ?? 1;
     final xp = u?.xp ?? 0;
-    final need = (100 * level * 1.5).round(); // Aşama 2'de sunucudan gelecek
+    final need = u?.xpNext ?? 100;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -111,11 +111,11 @@ class _Header extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(color: AppColors.surfaceHi, borderRadius: BorderRadius.circular(20)),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.diamond, color: AppColors.diamond, size: 18),
-                  SizedBox(width: 4),
-                  Text('0', style: TextStyle(fontWeight: FontWeight.w800)), // Aşama 3: envanter
+                  const Icon(Icons.diamond, color: AppColors.diamond, size: 18),
+                  const SizedBox(width: 4),
+                  Text('${u?.diamonds ?? 0}', style: const TextStyle(fontWeight: FontWeight.w800)),
                 ],
               ),
             ),
@@ -353,6 +353,8 @@ class _ProfileTab extends StatelessWidget {
     children: [
       _Header(session: session),
       const SizedBox(height: 16),
+      _Stats(user: session.user),
+      const SizedBox(height: 16),
       Card(
         child: Column(
           children: [
@@ -392,4 +394,35 @@ class _ProfileTab extends StatelessWidget {
       ),
     ],
   );
+}
+
+class _Stats extends StatelessWidget {
+  final UserInfo? user;
+  const _Stats({required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    final u = user;
+    final games = u?.games ?? 0, wins = u?.wins ?? 0;
+    Widget stat(String value, String label) => Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.neon),
+          ),
+          const SizedBox(height: 2),
+          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textDim)),
+        ],
+      ),
+    );
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Row(
+          children: [stat('$games', 'Maç'), stat('$wins', 'Galibiyet'), stat('${u?.bestScore ?? 0}', 'En iyi skor')],
+        ),
+      ),
+    );
+  }
 }

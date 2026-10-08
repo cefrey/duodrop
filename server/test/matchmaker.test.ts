@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Matchmaker, levelWindow } from '../src/match/matchmaker.js';
 import type { User } from '../src/auth/users.js';
 
-const u = (id: string, level: number): User => ({ id, provider: 'dev', providerSub: id, displayName: id, level, xp: 0 });
+const u = (id: string, level: number): User => ({ id, provider: 'dev', providerSub: id, displayName: id, level, xp: 0, xpNext: 100, diamonds: 0, games: 0, wins: 0, bestScore: 0 });
 
 describe('Matchmaker', () => {
   it('level penceresi zamanla genişler', () => {

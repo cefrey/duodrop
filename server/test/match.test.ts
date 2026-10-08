@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Match, MatchResult, RECONNECT_GRACE_MS } from '../src/match/match.js';
 import type { User } from '../src/auth/users.js';
 
-const u = (id: string): User => ({ id, provider: 'dev', providerSub: id, displayName: id, level: 1, xp: 0 });
+const u = (id: string): User => ({ id, provider: 'dev', providerSub: id, displayName: id, level: 1, xp: 0, xpNext: 100, diamonds: 0, games: 0, wins: 0, bestScore: 0 });
 
 function setup(mode: 'versus' | 'coop' = 'versus') {
   let t = 0;

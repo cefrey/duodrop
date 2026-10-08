@@ -32,6 +32,7 @@ Her mesaj tek bir JSON nesnesidir, `t` alanı mesaj tipidir.
 | `locked` | `state, lock` | parça kilitlendi; `lock = { owner, cleared, points, diamondPlaced, gems, combo, gameOver }` (`gems`: bu kilitlenmede toplanan elmas) |
 | `opponent` | `connected: boolean` | rakibin bağlantı durumu |
 | `gameOver` | `reason, rewards[2], scores, diamonds` | `reason`: `topout` \| `abandon` \| `leave` |
+| `progress` | `outcome, xpGained, diamondsGained, levelBefore, user` | maç sonucu kalıcı kaydedildi; `outcome`: `win` \| `loss` \| `draw` \| `coop` \| `quit`; `user` güncel profil (level, xp, xpNext, diamonds, games, wins, bestScore). XP = 20 + puan/20 + bonus (galibiyet 30, berabere/coop 15), terk eden 0. Sonraki level için 100·level^1.5 XP |
 | `error` | `code, msg` | |
 | `pong` | | |
 

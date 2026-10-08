@@ -8,7 +8,7 @@ let base: string;
 beforeAll(async () => {
   process.env.DEV_AUTH = '1';
   const { buildServer } = await import('../src/index.js');
-  app = buildServer();
+  app = buildServer({ dbPath: ':memory:' });
   app.log.level = 'warn';
   await app.listen({ port: 0, host: '127.0.0.1' });
   const addr = app.server.address() as { port: number };
@@ -80,6 +80,12 @@ describe('uçtan uca', () => {
     first.send({ t: 'leave' });
     const over = await second.wait('gameOver');
     expect(over.reason).toBe('leave');
+    // sonuç kalıcı kaydedilir: kalan oyuncu galip sayılır, terk eden XP alamaz
+    const pw = await second.wait('progress');
+    expect(pw.outcome).toBe('win');
+    expect(pw.user.games).toBe(1);
+    const pq = await first.wait('progress');
+    expect(pq).toMatchObject({ outcome: 'quit', xpGained: 0 });
     a.ws.close();
     b.ws.close();
   });

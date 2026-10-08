@@ -80,15 +80,34 @@ void main() {
       'scores': [300, 200],
       'diamonds': [1, 2],
     });
+    s.match!.onMessage({
+      't': 'progress',
+      'outcome': 'coop',
+      'xpGained': 60,
+      'levelBefore': 1,
+      'user': {'level': 2, 'xp': 10, 'xpNext': 283},
+    });
     await pumpPhone(t, GameScreen(session: s));
     expect(find.text('Birlikte 500 puan!'), findsOneWidget);
     expect(find.text('+3'), findsOneWidget);
+    expect(find.text('+60 XP'), findsOneWidget);
+    expect(find.text('LEVEL ATLADIN!  Lv 2'), findsOneWidget);
   });
 
   testWidgets('ana sayfa sekmeleri', (t) async {
     final s = Session()
       ..token = 'x'
-      ..user = UserInfo('u1', 'Ayşe', null, 3, 120);
+      ..user = UserInfo(
+        id: 'u1',
+        displayName: 'Ayşe',
+        level: 3,
+        xp: 120,
+        xpNext: 520,
+        diamonds: 7,
+        games: 12,
+        wins: 5,
+        bestScore: 2400,
+      );
     await pumpPhone(t, HomeScreen(session: s));
     expect(find.text('Hızlı Oyun'), findsOneWidget);
     await t.tap(find.text('Mağaza'));

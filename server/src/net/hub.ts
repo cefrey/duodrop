@@ -1,5 +1,5 @@
 import type { Mode } from '../game/engine.js';
-import type { User } from '../auth/users.js';
+import type { Progress, User } from '../auth/users.js';
 import { Match, MatchResult, Send } from '../match/match.js';
 import { Matchmaker } from '../match/matchmaker.js';
 
@@ -7,7 +7,8 @@ const MODES = new Set<Mode>(['versus', 'coop']);
 
 export interface HubOptions {
   diamondPermille?: number;
-  onMatchEnd?: (r: MatchResult) => void;
+  /** Maç sonucunu kalıcı kaydeder; dönen ilerleme oyunculara `progress` olarak iletilir */
+  onMatchEnd?: (r: MatchResult) => Promise<Progress[] | void> | void;
 }
 
 /** Bağlı oyuncuları, eşleştiriciyi ve aktif maçları bir araya getirir. */
@@ -90,6 +91,20 @@ export class Hub {
     }
   }
 
+  private async afterMatch(r: MatchResult) {
+    try {
+      const progress = await this.opts.onMatchEnd?.(r);
+      for (const p of progress ?? []) {
+        const conn = this.conns.get(p.userId);
+        if (!conn) continue;
+        Object.assign(conn.user, p.user); // eşleştirme güncel level'ı kullansın
+        conn.send({ t: 'progress', ...p });
+      }
+    } catch (e) {
+      console.error('maç sonucu kaydedilemedi', e);
+    }
+  }
+
   private startMatch(mode: Mode, a: User, b: User) {
     const ca = this.conns.get(a.id);
     const cb = this.conns.get(b.id);
@@ -100,7 +115,7 @@ export class Hub {
       cb,
       (r) => {
         for (const id of match.userIds) this.matchByUser.delete(id);
-        this.opts.onMatchEnd?.(r);
+        void this.afterMatch(r);
       },
       { diamondPermille: this.opts.diamondPermille },
     );

@@ -31,6 +31,14 @@ class GameOverInfo {
   GameOverInfo(this.reason, this.quitter, this.rewards);
 }
 
+/// Maç sonu kalıcı kazanımlar (sunucu kaydettikten sonra gelir)
+class MatchProgress {
+  final String outcome;
+  final int xpGained, levelBefore, level, xp, xpNext;
+  MatchProgress(this.outcome, this.xpGained, this.levelBefore, this.level, this.xp, this.xpNext);
+  bool get leveledUp => level > levelBefore;
+}
+
 /// Bir maçın istemci tarafı durumu. Sunucu yetkilidir; aktif oyuncunun kendi
 /// hareketleri ack gelmeden ekranda gösterilir (tahmin), ack gelince uzlaştırılır.
 class MatchState extends ChangeNotifier {
@@ -54,6 +62,7 @@ class MatchState extends ChangeNotifier {
   int lines = 0;
   bool opponentConnected = true;
   GameOverInfo? result;
+  MatchProgress? progress;
 
   /// Son kilitlenme olayı (efekt göstermek için)
   /// gems: bu kilitlenmede satırı silinerek toplanan elmas sayısı
@@ -128,6 +137,16 @@ class MatchState extends ChangeNotifier {
         );
         scores = List<int>.from(m['scores'] as List);
         diamonds = List<int>.from(m['diamonds'] as List);
+      case 'progress':
+        final u = m['user'] as Map<String, dynamic>;
+        progress = MatchProgress(
+          m['outcome'] as String,
+          m['xpGained'] as int,
+          m['levelBefore'] as int,
+          u['level'] as int,
+          u['xp'] as int,
+          u['xpNext'] as int,
+        );
       default:
         return;
     }

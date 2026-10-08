@@ -11,14 +11,30 @@ import '../game/match_state.dart';
 class UserInfo {
   final String id, displayName;
   final String? avatarUrl;
-  final int level, xp;
-  UserInfo(this.id, this.displayName, this.avatarUrl, this.level, this.xp);
+  final int level, xp, xpNext, diamonds, games, wins, bestScore;
+  UserInfo({
+    required this.id,
+    required this.displayName,
+    this.avatarUrl,
+    required this.level,
+    required this.xp,
+    required this.xpNext,
+    this.diamonds = 0,
+    this.games = 0,
+    this.wins = 0,
+    this.bestScore = 0,
+  });
   factory UserInfo.fromJson(Map<String, dynamic> j) => UserInfo(
-    j['id'] as String,
-    j['displayName'] as String,
-    j['avatarUrl'] as String?,
-    j['level'] as int,
-    j['xp'] as int,
+    id: j['id'] as String,
+    displayName: j['displayName'] as String,
+    avatarUrl: j['avatarUrl'] as String?,
+    level: j['level'] as int,
+    xp: j['xp'] as int,
+    xpNext: j['xpNext'] as int? ?? 100,
+    diamonds: j['diamonds'] as int? ?? 0,
+    games: j['games'] as int? ?? 0,
+    wins: j['wins'] as int? ?? 0,
+    bestScore: j['bestScore'] as int? ?? 0,
   );
 }
 
@@ -169,6 +185,10 @@ class Session extends ChangeNotifier {
           token = null; // başka cihaz bağlandı; tekrar bağlanmaya çalışma
         }
         lastError = m['msg'] as String?;
+      case 'progress':
+        // maç sonu: yeni level/XP/elmas bakiyesi
+        user = UserInfo.fromJson(m['user'] as Map<String, dynamic>);
+        match?.onMessage(m);
       case 'pong':
         return;
       default:
