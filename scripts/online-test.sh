@@ -37,13 +37,10 @@ for _ in $(seq 1 240); do
 done
 [ -n "$URL" ] || { echo "Tünel açılamadı. Son satırlar ($TUNNEL_LOG):"; tail -n 15 "$TUNNEL_LOG"; exit 1; }
 
-# Tünelin DNS'i birkaç saniyede yayılır
-for _ in $(seq 1 60); do curl -fs "$URL/health" >/dev/null 2>&1 && break; sleep 1; done
-
 echo
 echo "=============================================="
 echo "  Sunucu adresi:  $URL"
 echo "=============================================="
 echo "Uygulamada giriş ekranındaki 'Sunucu adresi' alanına bunu yaz."
-echo "Kapatmak için Ctrl+C."
+echo "Adres ilk 10-30 sn erişilemeyebilir. Kapatmak için Ctrl+C."
 wait $TUNNEL_PID
