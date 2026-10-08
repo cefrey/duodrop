@@ -19,6 +19,14 @@ Her mesaj tek bir JSON nesnesidir, `t` alanı mesaj tipidir.
 | `input` | `seq: number, a: 'L'\|'R'\|'CW'\|'CCW'\|'SD'\|'HD'` | yalnızca sırası gelen oyuncu gönderebilir |
 | `leave` | | maçtan/odadan çık (rekabette hükmen kaybeder) |
 | `ping` | | |
+| `friends` | | arkadaş listesini iste |
+| `friendAdd` | `code` veya `userId` | arkadaşlık isteği (kod `DD-XXXXXX`, büyük/küçük harf ve tire önemsiz). Karşı taraf zaten istek göndermişse doğrudan arkadaş olunur |
+| `friendRespond` | `userId, accept` | gelen isteği kabul/ret |
+| `friendRemove` | `userId` | arkadaşlıktan çıkar / gönderilen isteği geri çek |
+| `block` | `userId` | engelle (arkadaşlığı ve davetleri siler, yeni istek gelemez) |
+| `invite` | `userId, mode` | çevrimiçi ve maçta olmayan **arkadaşı** maça davet et (tek bekleyen davet; 30 sn geçerli) |
+| `inviteRespond` | `id, accept` | gelen daveti kabul/ret; kabulde maç başlar |
+| `inviteCancel` | | gönderilen daveti iptal et |
 
 ## Sunucu → İstemci
 | t | alanlar | açıklama |
@@ -33,6 +41,13 @@ Her mesaj tek bir JSON nesnesidir, `t` alanı mesaj tipidir.
 | `opponent` | `connected: boolean` | rakibin bağlantı durumu |
 | `gameOver` | `reason, rewards[2], scores, diamonds` | `reason`: `topout` \| `abandon` \| `leave` |
 | `progress` | `outcome, xpGained, diamondsGained, levelBefore, user` | maç sonucu kalıcı kaydedildi; `outcome`: `win` \| `loss` \| `draw` \| `coop` \| `quit`; `user` güncel profil (level, xp, xpNext, diamonds, games, wins, bestScore). XP = 20 + puan/20 + bonus (galibiyet 30, berabere/coop 15), terk eden 0. Sonraki level için 100·level^1.5 XP |
+| `friends` | `friendCode, friends[], incoming[], outgoing[], recent[]` | bağlanınca ve her değişiklikte gelir. Öğe: `{ id, name, level }`; `friends`/`recent` öğelerinde `status: online\|playing\|offline`, `recent`'te `relation: friends\|outgoing\|incoming\|none` |
+| `presence` | `userId, status` | bir arkadaşın çevrimiçi durumu değişti |
+| `friendResult` | `result, msg, name?` | `friendAdd` sonucu: `sent` \| `accepted` \| `already` \| `blocked` \| `self` \| `limit` \| `not_found` |
+| `friendRequest` | `from` | yeni arkadaşlık isteği geldi |
+| `invite` | `id, from, mode, ttlMs` | maç daveti geldi |
+| `inviteSent` | `id, to, mode, ttlMs` | davet gönderildi, cevap bekleniyor |
+| `inviteEnded` | `id, reason` | `accepted` \| `declined` \| `cancelled` \| `expired` \| `unavailable` |
 | `error` | `code, msg` | |
 | `pong` | | |
 

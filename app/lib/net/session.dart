@@ -7,15 +7,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../game/match_state.dart';
+import 'social.dart';
+
+export 'social.dart';
 
 class UserInfo {
   final String id, displayName;
   final String? avatarUrl;
+  final String friendCode;
   final int level, xp, xpNext, diamonds, games, wins, bestScore;
   UserInfo({
     required this.id,
     required this.displayName,
     this.avatarUrl,
+    this.friendCode = '',
     required this.level,
     required this.xp,
     required this.xpNext,
@@ -28,6 +33,7 @@ class UserInfo {
     id: j['id'] as String,
     displayName: j['displayName'] as String,
     avatarUrl: j['avatarUrl'] as String?,
+    friendCode: j['friendCode'] as String? ?? '',
     level: j['level'] as int,
     xp: j['xp'] as int,
     xpNext: j['xpNext'] as int? ?? 100,
@@ -38,7 +44,8 @@ class UserInfo {
   );
 }
 
-enum Lobby { idle, queued, room }
+/// idle: ana sayfa, queued: rastgele eşleşme, room: oda kodu, inviting: arkadaşın cevabı bekleniyor
+enum Lobby { idle, queued, room, inviting }
 
 /// Giriş, sunucu bağlantısı ve lobi durumu. Uygulamanın kökünde tek örnek.
 class Session extends ChangeNotifier {
@@ -52,6 +59,16 @@ class Session extends ChangeNotifier {
   String lobbyMode = 'versus';
   MatchState? match;
   String? lastError;
+
+  /// Hata olmayan bilgi mesajları (alt çubukta gösterilir)
+  String? lastInfo;
+  FriendsData? friends;
+
+  /// Bize gelen, henüz cevaplanmamış maç daveti
+  InviteInfo? incomingInvite;
+
+  /// Bizim gönderdiğimiz, cevap bekleyen davet
+  InviteInfo? outgoingInvite;
 
   WebSocketChannel? _ws;
   StreamSubscription? _sub;
@@ -90,6 +107,9 @@ class Session extends ChangeNotifier {
     token = null;
     user = null;
     match = null;
+    friends = null;
+    incomingInvite = null;
+    outgoingInvite = null;
     lobby = Lobby.idle;
     _closeSocket();
     notifyListeners();
@@ -100,9 +120,32 @@ class Session extends ChangeNotifier {
   void joinRoom(String code) => send({'t': 'joinRoom', 'code': code.trim().toUpperCase()});
 
   void cancelLobby() {
-    send({'t': 'cancelQueue'});
+    send({'t': lobby == Lobby.inviting ? 'inviteCancel' : 'cancelQueue'});
     lobby = Lobby.idle;
     roomCode = null;
+    outgoingInvite = null;
+    notifyListeners();
+  }
+
+  // --- Arkadaşlar
+  void refreshFriends() => send({'t': 'friends'});
+  void addFriendByCode(String code) => send({'t': 'friendAdd', 'code': code.trim()});
+  void addFriend(String userId) => send({'t': 'friendAdd', 'userId': userId});
+  void respondFriend(String userId, bool accept) => send({'t': 'friendRespond', 'userId': userId, 'accept': accept});
+  void removeFriend(String userId) => send({'t': 'friendRemove', 'userId': userId});
+  void blockUser(String userId) => send({'t': 'block', 'userId': userId});
+
+  // --- Davetler
+  void inviteFriend(String userId, String mode) {
+    lobbyMode = mode;
+    send({'t': 'invite', 'userId': userId, 'mode': mode});
+  }
+
+  void respondInvite(bool accept) {
+    final inv = incomingInvite;
+    if (inv == null) return;
+    send({'t': 'inviteRespond', 'id': inv.id, 'accept': accept});
+    incomingInvite = null;
     notifyListeners();
   }
 
@@ -113,6 +156,7 @@ class Session extends ChangeNotifier {
   }
 
   void clearError() => lastError = null;
+  void clearInfo() => lastInfo = null;
 
   void send(Map<String, dynamic> m) => _ws?.sink.add(jsonEncode(m));
 
@@ -162,6 +206,13 @@ class Session extends ChangeNotifier {
     if (token != null) _reconnect = Timer(const Duration(seconds: 2), _connect);
   }
 
+  InviteInfo _invite(Map<String, dynamic> m, dynamic who) => InviteInfo(
+    m['id'] as String,
+    m['mode'] as String,
+    FriendEntry.fromJson(who as Map<String, dynamic>),
+    DateTime.now().add(Duration(milliseconds: m['ttlMs'] as int? ?? 30000)),
+  );
+
   void _onMessage(Map<String, dynamic> m) {
     switch (m['t']) {
       case 'hello':
@@ -175,6 +226,8 @@ class Session extends ChangeNotifier {
       case 'matchStart':
         lobby = Lobby.idle;
         roomCode = null;
+        incomingInvite = null;
+        outgoingInvite = null;
         if (match != null && match!.matchId == m['matchId']) {
           match!.restart(m); // yeniden bağlanma
         } else {
@@ -185,6 +238,34 @@ class Session extends ChangeNotifier {
           token = null; // başka cihaz bağlandı; tekrar bağlanmaya çalışma
         }
         lastError = m['msg'] as String?;
+      case 'friends':
+        friends = FriendsData.fromJson(m);
+      case 'presence':
+        friends = friends?.withPresence(m['userId'] as String, m['status'] as String);
+      case 'friendResult':
+        lastInfo = m['msg'] as String?;
+      case 'friendRequest':
+        lastInfo = '${(m['from'] as Map)['name']} sana arkadaşlık isteği gönderdi';
+      case 'invite':
+        incomingInvite = _invite(m, m['from']);
+      case 'inviteSent':
+        outgoingInvite = _invite(m, m['to']);
+        lobbyMode = m['mode'] as String;
+        lobby = Lobby.inviting;
+      case 'inviteEnded':
+        final id = m['id'];
+        if (incomingInvite?.id == id) incomingInvite = null;
+        final out = outgoingInvite;
+        if (out?.id == id) {
+          outgoingInvite = null;
+          if (lobby == Lobby.inviting) lobby = Lobby.idle;
+          lastInfo = switch (m['reason']) {
+            'declined' => '${out!.other.name} daveti reddetti',
+            'expired' => '${out!.other.name} cevap vermedi',
+            'unavailable' => '${out!.other.name} şu an oynayamıyor',
+            _ => null,
+          };
+        }
       case 'progress':
         // maç sonu: yeni level/XP/elmas bakiyesi
         user = UserInfo.fromJson(m['user'] as Map<String, dynamic>);

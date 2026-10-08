@@ -5,6 +5,7 @@ import 'audio/sound.dart';
 import 'net/session.dart';
 import 'ui/game_screen.dart';
 import 'ui/home_screen.dart';
+import 'ui/invite_banner.dart';
 import 'ui/login_screen.dart';
 import 'ui/theme.dart';
 import 'ui/waiting_screen.dart';
@@ -41,14 +42,23 @@ class DuoDropApp extends StatelessWidget {
           } else {
             screen = HomeScreen(session: session);
           }
-          return _ErrorListener(session: session, child: screen);
+          return _ErrorListener(
+            session: session,
+            child: Stack(
+              children: [
+                screen,
+                if (session.incomingInvite != null && session.match == null)
+                  InviteBanner(key: ValueKey(session.incomingInvite!.id), session: session),
+              ],
+            ),
+          );
         },
       ),
     );
   }
 }
 
-/// Sunucudan gelen hata mesajlarını alt bilgi çubuğunda gösterir
+/// Sunucudan gelen hata ve bilgi mesajlarını alt bilgi çubuğunda gösterir
 class _ErrorListener extends StatelessWidget {
   final Session session;
   final Widget child;
@@ -56,9 +66,10 @@ class _ErrorListener extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final err = session.lastError;
+    final err = session.lastError ?? session.lastInfo;
     if (err != null) {
       session.clearError();
+      session.clearInfo();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(err)));
       });

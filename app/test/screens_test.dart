@@ -5,6 +5,7 @@ import 'package:duodrop/game/match_state.dart';
 import 'package:duodrop/net/session.dart';
 import 'package:duodrop/ui/game_screen.dart';
 import 'package:duodrop/ui/home_screen.dart';
+import 'package:duodrop/ui/invite_banner.dart';
 import 'package:duodrop/ui/theme.dart';
 
 Map<String, dynamic> fakeStart({String mode = 'versus', int you = 0}) {
@@ -92,6 +93,7 @@ void main() {
     expect(find.text('+3'), findsOneWidget);
     expect(find.text('+60 XP'), findsOneWidget);
     expect(find.text('LEVEL ATLADIN!  Lv 2'), findsOneWidget);
+    expect(find.text('Bora adlı oyuncuyu ekle'), findsOneWidget);
   });
 
   testWidgets('ana sayfa sekmeleri', (t) async {
@@ -113,8 +115,53 @@ void main() {
     await t.tap(find.text('Mağaza'));
     await t.pump();
     expect(find.text('Kahve'), findsOneWidget);
+    s.friends = FriendsData.fromJson({
+      'friendCode': 'DD-7K3P9Q',
+      'friends': [
+        {'id': 'f1', 'name': 'Cem', 'level': 2, 'status': 'offline'},
+        {'id': 'f2', 'name': 'Deniz', 'level': 5, 'status': 'online'},
+      ],
+      'incoming': [
+        {'id': 'f3', 'name': 'Ece', 'level': 1},
+      ],
+      'outgoing': [],
+      'recent': [
+        {'id': 'f2', 'name': 'Deniz', 'level': 5, 'relation': 'friends'},
+        {'id': 'f4', 'name': 'Fatih', 'level': 7, 'relation': 'none'},
+      ],
+    });
     await t.tap(find.text('Arkadaşlar').last);
     await t.pump();
-    expect(find.textContaining('arkadaş ekleme'), findsOneWidget);
+    expect(find.text('DD-7K3P9Q'), findsOneWidget);
+    expect(find.text('İstekler (1)'), findsOneWidget);
+    expect(find.text('Arkadaşlar (2)'), findsOneWidget);
+    // çevrimiçi arkadaş üstte, sadece o davet edilebilir
+    expect(t.getTopLeft(find.text('Deniz').first).dy, lessThan(t.getTopLeft(find.text('Cem')).dy));
+    expect(find.text('Lv 5 · Çevrimiçi'), findsOneWidget);
+    expect(find.text('Fatih'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('gelen davet bildirimi', (t) async {
+    final s = Session()..token = 'x';
+    s.incomingInvite = InviteInfo(
+      'i1',
+      'coop',
+      const FriendEntry('f2', 'Deniz', 5),
+      DateTime.now().add(const Duration(seconds: 30)),
+    );
+    await pumpPhone(
+      t,
+      Stack(
+        children: [
+          const Scaffold(),
+          InviteBanner(session: s),
+        ],
+      ),
+    );
+    expect(find.text('Deniz'), findsOneWidget);
+    expect(find.text('İşbirliği maçına davet ediyor'), findsOneWidget);
+    await t.tap(find.byTooltip('Kabul et'));
+    expect(s.incomingInvite, isNull);
   });
 }

@@ -102,4 +102,48 @@ describe('uçtan uca', () => {
     a.ws.close();
     b.ws.close();
   }, 5000);
+
+  it('arkadaş kodu ile eklenir, davetle maç başlar', async () => {
+    const e = client(await login('Ece'));
+    const f = client(await login('Fatih'));
+    const fh = await f.wait('hello');
+    await e.wait('hello');
+
+    e.send({ t: 'friendAdd', code: fh.user.friendCode });
+    expect((await e.wait('friendResult')).result).toBe('sent');
+    const req = await f.wait('friendRequest');
+    expect(req.from.name).toBe('Ece');
+    f.send({ t: 'friendRespond', userId: req.from.id, accept: true });
+    const list = await e.wait('friends', (m) => m.friends.length === 1);
+    expect(list.friends[0]).toMatchObject({ name: 'Fatih', status: 'online' });
+
+    // davet reddi
+    e.send({ t: 'invite', userId: fh.user.id, mode: 'versus' });
+    const inv = await f.wait('invite');
+    expect(inv.from.name).toBe('Ece');
+    f.send({ t: 'inviteRespond', id: inv.id, accept: false });
+    expect((await e.wait('inviteEnded', (m) => m.id === inv.id)).reason).toBe('declined');
+
+    // davet kabulü → maç
+    e.send({ t: 'invite', userId: fh.user.id, mode: 'coop' });
+    const inv2 = await f.wait('invite', (m) => m.id !== inv.id);
+    f.send({ t: 'inviteRespond', id: inv2.id, accept: true });
+    const start = await e.wait('matchStart');
+    expect(start.mode).toBe('coop');
+    expect(await f.wait('matchStart')).toBeTruthy();
+    expect((await e.wait('presence', (m) => m.status === 'playing')).userId).toBe(fh.user.id);
+    e.ws.close();
+    f.ws.close();
+  }, 5000);
+
+  it('arkadaş olmayan davet edilemez', async () => {
+    const g = client(await login('Gül'));
+    const h = client(await login('Hakan'));
+    await g.wait('hello');
+    const hh = await h.wait('hello');
+    g.send({ t: 'invite', userId: hh.user.id, mode: 'versus' });
+    expect((await g.wait('error')).code).toBe('invite_failed');
+    g.ws.close();
+    h.ws.close();
+  });
 });

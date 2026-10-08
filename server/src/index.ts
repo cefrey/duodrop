@@ -3,6 +3,7 @@ import { WebSocketServer } from 'ws';
 import { SqliteUserStore, User } from './auth/users.js';
 import { signSession, verifyGoogleIdToken, verifySession } from './auth/tokens.js';
 import { Hub } from './net/hub.js';
+import { FriendStore } from './social/friends.js';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const JWT_SECRET = process.env.JWT_SECRET ?? (process.env.NODE_ENV === 'production' ? '' : 'dev-secret');
@@ -15,7 +16,10 @@ if (!JWT_SECRET) throw new Error('JWT_SECRET gerekli');
 
 export function buildServer(opts: { dbPath?: string } = {}) {
   const users = new SqliteUserStore(opts.dbPath ?? DB_PATH);
-  const hub = new Hub(undefined, {
+  const friends = new FriendStore(users.db);
+  const hub = new Hub({
+    users,
+    friends,
     diamondPermille: DIAMOND_PERMILLE,
     onMatchEnd: (r) => {
       app.log.info({ match: r }, 'match ended');

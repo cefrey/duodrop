@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -11,6 +11,8 @@ export interface User {
   providerSub: string;
   displayName: string;
   avatarUrl?: string;
+  /** Arkadaş eklemek için paylaşılan kod, ör. "DD-7K3P9Q" */
+  friendCode: string;
   level: number;
   xp: number;
   /** Bir sonraki level için gereken XP */
@@ -42,6 +44,7 @@ export interface Progress {
 export interface UserStore {
   upsertByProvider(p: Pick<User, 'provider' | 'providerSub' | 'displayName' | 'avatarUrl'>): Promise<User>;
   get(id: string): Promise<User | undefined>;
+  findByFriendCode(code: string): Promise<User | undefined>;
   recordMatch(m: MatchRecord): Promise<Progress[]>;
 }
 
@@ -93,6 +96,7 @@ interface Row {
   provider_sub: string;
   display_name: string;
   avatar_url: string | null;
+  friend_code: string;
   level: number;
   xp: number;
   diamonds: number;
@@ -107,6 +111,7 @@ const toUser = (r: Row): User => ({
   providerSub: r.provider_sub,
   displayName: r.display_name,
   avatarUrl: r.avatar_url ?? undefined,
+  friendCode: `DD-${r.friend_code}`,
   level: r.level,
   xp: r.xp,
   xpNext: xpToNext(r.level),
@@ -116,8 +121,18 @@ const toUser = (r: Row): User => ({
   bestScore: r.best_score,
 });
 
+/** Karıştırılabilecek karakterler (0/O, 1/I/L) yok */
+const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const randomCode = () => Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
+
+/** Kullanıcının yazdığı kodu sadeleştirir: "dd-7k3p9q", "7K3P9Q" → "7K3P9Q" */
+export function normalizeFriendCode(code: string): string {
+  const c = code.toUpperCase().replace(/[^0-9A-Z]/g, '');
+  return c.length === 8 && c.startsWith('DD') ? c.slice(2) : c;
+}
+
 export class SqliteUserStore implements UserStore {
-  private db: DatabaseSync;
+  readonly db: DatabaseSync;
 
   /** `path` ':memory:' olursa testler için geçici veritabanı */
   constructor(path = ':memory:') {
@@ -125,22 +140,47 @@ export class SqliteUserStore implements UserStore {
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     this.db.exec(SCHEMA);
+    this.migrate();
+  }
+
+  /** Eski veritabanlarına sonradan eklenen sütunlar */
+  private migrate() {
+    const cols = (this.db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name);
+    if (!cols.includes('friend_code')) {
+      this.db.exec('ALTER TABLE users ADD COLUMN friend_code TEXT');
+      for (const { id } of this.db.prepare('SELECT id FROM users').all() as { id: string }[]) {
+        this.db.prepare('UPDATE users SET friend_code = ? WHERE id = ?').run(this.uniqueCode(), id);
+      }
+    }
+    this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_friend_code ON users(friend_code)');
+  }
+
+  private uniqueCode(): string {
+    for (;;) {
+      const c = randomCode();
+      if (!this.db.prepare('SELECT 1 FROM users WHERE friend_code = ?').get(c)) return c;
+    }
   }
 
   async upsertByProvider(p: Pick<User, 'provider' | 'providerSub' | 'displayName' | 'avatarUrl'>): Promise<User> {
     this.db
       .prepare(
-        `INSERT INTO users (id, provider, provider_sub, display_name, avatar_url, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO users (id, provider, provider_sub, display_name, avatar_url, friend_code, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (provider, provider_sub) DO UPDATE SET display_name = excluded.display_name, avatar_url = excluded.avatar_url`,
       )
-      .run(randomUUID(), p.provider, p.providerSub, p.displayName, p.avatarUrl ?? null, Date.now());
+      .run(randomUUID(), p.provider, p.providerSub, p.displayName, p.avatarUrl ?? null, this.uniqueCode(), Date.now());
     const r = this.db.prepare('SELECT * FROM users WHERE provider = ? AND provider_sub = ?').get(p.provider, p.providerSub);
     return toUser(r as unknown as Row);
   }
 
   async get(id: string): Promise<User | undefined> {
     return this.getSync(id);
+  }
+
+  async findByFriendCode(code: string): Promise<User | undefined> {
+    const r = this.db.prepare('SELECT * FROM users WHERE friend_code = ?').get(normalizeFriendCode(code));
+    return r ? toUser(r as unknown as Row) : undefined;
   }
 
   private getSync(id: string): User | undefined {

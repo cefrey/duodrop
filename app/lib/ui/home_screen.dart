@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../audio/sound.dart';
 import '../net/session.dart';
+import 'friends_tab.dart';
 import 'theme.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -19,29 +20,42 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final pages = [
       _PlayTab(session: widget.session),
-      const _FriendsTab(),
+      FriendsTab(session: widget.session),
       const _ShopTab(),
       _ProfileTab(session: widget.session),
     ];
+    final requests = widget.session.friends?.incoming.length ?? 0;
     return Scaffold(
       body: SafeArea(child: pages[_tab]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         backgroundColor: AppColors.surface,
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.sports_esports_outlined),
             selectedIcon: Icon(Icons.sports_esports),
             label: 'Oyna',
           ),
-          NavigationDestination(icon: Icon(Icons.group_outlined), selectedIcon: Icon(Icons.group), label: 'Arkadaşlar'),
           NavigationDestination(
+            icon: Badge(
+              isLabelVisible: requests > 0,
+              label: Text('$requests'),
+              child: const Icon(Icons.group_outlined),
+            ),
+            selectedIcon: const Icon(Icons.group),
+            label: 'Arkadaşlar',
+          ),
+          const NavigationDestination(
             icon: Icon(Icons.card_giftcard_outlined),
             selectedIcon: Icon(Icons.card_giftcard),
             label: 'Mağaza',
           ),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profil'),
+          const NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profil',
+          ),
         ],
       ),
     );
@@ -265,29 +279,6 @@ class _ComingSoon extends StatelessWidget {
         ),
       ),
     ],
-  );
-}
-
-class _FriendsTab extends StatelessWidget {
-  const _FriendsTab();
-
-  @override
-  Widget build(BuildContext context) => _ComingSoon(
-    icon: Icons.schedule,
-    title: 'Arkadaşlar',
-    text: 'Yakında: arkadaş ekleme, çevrimiçi durumu, maça davet etme.',
-    child: Column(
-      children: [
-        TextField(
-          enabled: false,
-          decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search),
-            hintText: 'Kullanıcı adı veya arkadaş kodu',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-        ),
-      ],
-    ),
   );
 }
 

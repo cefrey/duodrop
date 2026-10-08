@@ -350,12 +350,35 @@ class _GameScreenState extends State<GameScreen> {
               ),
               const SizedBox(height: 20),
               _xpBar(),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
+              _addOpponent(),
+              const SizedBox(height: 16),
               FilledButton(onPressed: widget.session.leaveMatch, child: const Text('Ana Sayfa')),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// Rakip henüz arkadaş değilse "Arkadaş ekle"
+  Widget _addOpponent() {
+    final opp = m.players[m.opponent];
+    final rel = widget.session.friends?.relationOf(opp.id) ?? 'none';
+    final (IconData icon, String label, VoidCallback? onTap) = switch (rel) {
+      'friends' => (Icons.people_alt_rounded, '${opp.name} arkadaşın', null),
+      'outgoing' => (Icons.schedule_rounded, 'İstek gönderildi', null),
+      'incoming' => (
+        Icons.person_add_alt_1_rounded,
+        'İsteğini kabul et',
+        () => widget.session.respondFriend(opp.id, true),
+      ),
+      _ => (Icons.person_add_alt_1_rounded, '${opp.name} adlı oyuncuyu ekle', () => widget.session.addFriend(opp.id)),
+    };
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
   }
 

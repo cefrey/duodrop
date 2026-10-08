@@ -12,6 +12,7 @@ class WaitingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final room = session.lobby == Lobby.room;
+    final invite = session.lobby == Lobby.inviting ? session.outgoingInvite : null;
     final modeName = session.lobbyMode == 'coop' ? 'İşbirliği' : 'Rekabet';
     return Scaffold(
       body: SafeArea(
@@ -23,7 +24,12 @@ class WaitingScreen extends StatelessWidget {
               Text(modeName, style: const TextStyle(color: AppColors.textDim, letterSpacing: 1.5)),
               const SizedBox(height: 8),
               Text(
-                room ? 'Arkadaşını bekliyorsun' : 'Rakip aranıyor',
+                invite != null
+                    ? '${invite.other.name} bekleniyor'
+                    : room
+                    ? 'Arkadaşını bekliyorsun'
+                    : 'Rakip aranıyor',
+                textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 32),
@@ -54,12 +60,14 @@ class WaitingScreen extends StatelessWidget {
               ] else
                 const SizedBox(width: 64, height: 64, child: CircularProgressIndicator(strokeWidth: 5)),
               if (!room)
-                const Padding(
-                  padding: EdgeInsets.only(top: 24),
+                Padding(
+                  padding: const EdgeInsets.only(top: 24),
                   child: Text(
-                    'Önce senin seviyene yakın oyuncular aranıyor',
+                    invite != null
+                        ? 'Davetin gönderildi, cevap bekleniyor'
+                        : 'Önce senin seviyene yakın oyuncular aranıyor',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textDim),
+                    style: const TextStyle(color: AppColors.textDim),
                   ),
                 ),
               const Spacer(),
