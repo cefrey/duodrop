@@ -37,3 +37,11 @@ cd server && npm test        # motor, fixture'lar, eşleştirici, maç, uçtan u
 cd app && flutter test       # Dart motoru (aynı fixture'lar), ekranlar
 ```
 Motor değişirse: `cd server && npm run fixtures` ile senaryoları yeniden üret; iki motor da geçmeli.
+
+## Yayın (karaokedi.com/duodrop)
+Sunucu cPanel → Node.js'te `/home/karaoked/duodrop_app` klasöründe, başlangıç dosyası `app.cjs` (`dist/src/index.js`'i açar).
+Ortam değişkenleri: `JWT_SECRET`, `DEV_AUTH=1`, `BASE_PATH=/duodrop`.
+Hosting WebSocket'i iletmiyor; uygulama bunu fark edip HTTP yoklamaya (`/rt/*`) geçer.
+
+Güncellemek için: `cd server && npx tsc -p .`, `dist/src` klasörünü zip'leyip uygulama klasörüne yükle ve aç,
+cPanel'de uygulamayı yeniden başlat. `package.json` değiştiyse "Run NPM Install".

@@ -49,8 +49,9 @@ enum Lobby { idle, queued, room, inviting }
 
 /// Giriş, sunucu bağlantısı ve lobi durumu. Uygulamanın kökünde tek örnek.
 class Session extends ChangeNotifier {
-  // USB ile bağlı telefonda: `adb reverse tcp:8080 tcp:8080` ile bilgisayardaki sunucuya gider
-  String serverUrl = 'http://127.0.0.1:8080';
+  // Yayındaki sunucu. Geliştirmede giriş ekranından değiştirilir: USB ile bağlı telefonda
+  // `http://127.0.0.1:8080` (`adb reverse tcp:8080 tcp:8080` ile bilgisayardaki sunucuya gider)
+  String serverUrl = 'https://karaokedi.com/duodrop';
   String? token;
   UserInfo? user;
   bool connected = false;
@@ -74,6 +75,18 @@ class Session extends ChangeNotifier {
   StreamSubscription? _sub;
   Timer? _reconnect;
   Timer? _ping;
+  Timer? _wsTimeout;
+
+  /// Bağlantı kuşağı: kapatılan bağlantının geç gelen olayları ve yoklama döngüsü kendini bitirir
+  int _gen = 0;
+
+  /// WebSocket hiç kurulamadıysa (ör. paylaşımlı hosting iletmiyor) HTTP yoklamaya geçilir
+  bool _useHttp = false;
+  bool _wsWorked = false;
+  final http.Client _http = http.Client();
+  String? _sid;
+  final List<Map<String, dynamic>> _outbox = [];
+  bool _flushing = false;
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -85,6 +98,8 @@ class Session extends ChangeNotifier {
 
   Future<void> devLogin(String name, String url) async {
     serverUrl = url.trim().replaceAll(RegExp(r'/+$'), '');
+    _useHttp = false; // yeni sunucu WebSocket'i destekleyebilir
+    _wsWorked = false;
     final res = await http.post(
       Uri.parse('$serverUrl/auth/dev'),
       headers: {'content-type': 'application/json'},
@@ -158,7 +173,12 @@ class Session extends ChangeNotifier {
   void clearError() => lastError = null;
   void clearInfo() => lastInfo = null;
 
-  void send(Map<String, dynamic> m) => _ws?.sink.add(jsonEncode(m));
+  void send(Map<String, dynamic> m) {
+    if (!_useHttp) return _ws?.sink.add(jsonEncode(m));
+    if (_sid == null) return;
+    _outbox.add(m);
+    _flush();
+  }
 
   void _sendLobby(Map<String, dynamic> m, String mode) {
     lobbyMode = mode;
@@ -167,24 +187,98 @@ class Session extends ChangeNotifier {
 
   void _connect() {
     _closeSocket();
+    final gen = _gen;
+    if (_useHttp) {
+      _pollLoop(gen);
+      return;
+    }
     final wsUrl = serverUrl.replaceFirst(RegExp(r'^http'), 'ws');
     final ch = WebSocketChannel.connect(Uri.parse('$wsUrl/ws?token=$token'));
     _ws = ch;
     ch.ready.catchError((_) {}); // hata stream'den de gelir; burada yakalanmazsa "Unhandled Exception" basar
     _sub = ch.stream.listen(
       (data) => _onMessage(jsonDecode(data as String) as Map<String, dynamic>),
-      onDone: _onClosed,
-      onError: (_) => _onClosed(),
+      onDone: () => _onWsEnded(gen),
+      onError: (_) => _onWsEnded(gen),
     );
     _ping = Timer.periodic(const Duration(seconds: 20), (_) => send({'t': 'ping'}));
+    _wsTimeout = Timer(const Duration(seconds: 5), () {
+      if (gen == _gen && !connected) _onWsEnded(gen);
+    });
+  }
+
+  /// WebSocket kapandı. Bu sunucuda hiç kurulamadıysa HTTP yoklamaya geç, yoksa normal yeniden bağlan.
+  void _onWsEnded(int gen) {
+    if (gen != _gen) return;
+    if (_wsWorked || token == null) {
+      _onClosed();
+      return;
+    }
+    _useHttp = true;
+    _connect();
+  }
+
+  /// HTTP yoklama bağlantısı (protocol.md, "HTTP yoklama"): aç, sonra sunucu mesajlarını sürekli çek
+  Future<void> _pollLoop(int gen) async {
+    try {
+      final res = await _http
+          .post(Uri.parse('$serverUrl/rt/open'), headers: {'authorization': 'Bearer $token'})
+          .timeout(const Duration(seconds: 10));
+      if (gen != _gen) return;
+      if (res.statusCode != 200) return _onClosed();
+      _sid = (jsonDecode(res.body) as Map<String, dynamic>)['sid'] as String;
+      while (gen == _gen) {
+        final res = await _http
+            .post(Uri.parse('$serverUrl/rt/poll'), headers: {'x-sid': _sid!})
+            .timeout(const Duration(seconds: 30));
+        if (gen != _gen) return;
+        if (res.statusCode != 200) break;
+        for (final m in (jsonDecode(res.body) as Map<String, dynamic>)['msgs'] as List) {
+          if (gen != _gen) return; // ör. 'replaced' ile oturum kapandı
+          _onMessage(m as Map<String, dynamic>);
+        }
+      }
+    } catch (_) {
+      // ağ hatası: aşağıda yeniden bağlanılır
+    }
+    if (gen == _gen) _onClosed();
+  }
+
+  /// Bekleyen mesajları sırayla gönderir (aynı anda tek istek, sıra bozulmasın)
+  Future<void> _flush() async {
+    if (_flushing) return;
+    _flushing = true;
+    final gen = _gen;
+    while (_outbox.isNotEmpty && gen == _gen && _sid != null) {
+      final n = _outbox.length < 50 ? _outbox.length : 50;
+      final batch = _outbox.sublist(0, n);
+      _outbox.removeRange(0, n);
+      try {
+        final res = await _http
+            .post(
+              Uri.parse('$serverUrl/rt/send'),
+              headers: {'x-sid': _sid!, 'content-type': 'application/json'},
+              body: jsonEncode({'msgs': batch}),
+            )
+            .timeout(const Duration(seconds: 10));
+        if (res.statusCode == 410) break; // bağlantı kapandı; yoklama döngüsü yeniden bağlanır
+      } catch (_) {
+        break;
+      }
+    }
+    _flushing = false;
   }
 
   void _closeSocket() {
+    _gen++;
     _reconnect?.cancel();
     _ping?.cancel();
+    _wsTimeout?.cancel();
     _sub?.cancel();
     _ws?.sink.close();
     _ws = null;
+    _sid = null;
+    _outbox.clear();
     connected = false;
   }
 
@@ -217,6 +311,8 @@ class Session extends ChangeNotifier {
     switch (m['t']) {
       case 'hello':
         connected = true;
+        _wsTimeout?.cancel();
+        if (!_useHttp) _wsWorked = true;
         user = UserInfo.fromJson(m['user'] as Map<String, dynamic>);
       case 'queued':
         lobby = Lobby.queued;
