@@ -3,6 +3,7 @@ import type { Mode } from '../game/engine.js';
 import type { Progress, User, UserStore } from '../auth/users.js';
 import { Match, MatchResult, Send } from '../match/match.js';
 import { Matchmaker } from '../match/matchmaker.js';
+import { KeyedLimiter } from './ratelimit.js';
 import type { FriendStore, PublicUser, RequestResult } from '../social/friends.js';
 
 const MODES = new Set<Mode>(['versus', 'coop']);
@@ -39,9 +40,10 @@ const REQUEST_MSG: Record<RequestResult, string> = {
 
 /** Bağlı oyuncuları, eşleştiriciyi, aktif maçları, arkadaşlığı ve davetleri bir araya getirir. */
 export class Hub {
-  private conns = new Map<string, { user: User; send: Send }>();
+  private conns = new Map<string, { user: User; send: Send; close?: () => void }>();
   private matchByUser = new Map<string, Match>();
   private invites = new Map<string, Invite>();
+  private friendAdds = new KeyedLimiter(10 / 60, 10);
   private pairTimer?: NodeJS.Timeout;
   private stopped = false;
 
@@ -65,11 +67,15 @@ export class Hub {
     for (const [a, b] of this.matchmaker.pair()) this.startMatch(a.mode, a.user, b.user);
   }
 
-  connect(user: User, send: Send) {
+  /** `close`: bağlantıyı sunucu tarafından kapatır (aynı hesap başka yerden bağlanınca) */
+  connect(user: User, send: Send, close?: () => void) {
     // Aynı hesapla ikinci bağlantı gelirse eskisini düşür
     const prev = this.conns.get(user.id);
-    if (prev) prev.send({ t: 'error', code: 'replaced', msg: 'Başka bir cihazdan bağlanıldı' });
-    this.conns.set(user.id, { user, send });
+    if (prev) {
+      prev.send({ t: 'error', code: 'replaced', msg: 'Başka bir cihazdan bağlanıldı' });
+      prev.close?.();
+    }
+    this.conns.set(user.id, { user, send, close });
     send({ t: 'hello', user });
     this.matchByUser.get(user.id)?.reconnect(user.id, send);
     this.sendFriends(user.id);
@@ -91,9 +97,10 @@ export class Hub {
     return this.conns.has(userId) ? 'online' : 'offline';
   }
 
-  handle(user: User, msg: any) {
+  /** `from`: mesajın geldiği bağlantı; yerine yenisi geçtiyse mesaj yok sayılır */
+  handle(user: User, msg: any, from?: Send) {
     const send = this.conns.get(user.id)?.send;
-    if (!send || this.stopped || typeof msg !== 'object' || msg === null) return;
+    if (!send || (from && from !== send) || this.stopped || typeof msg !== 'object' || msg === null) return;
     const match = this.matchByUser.get(user.id);
     const err = (code: string, m: string) => send({ t: 'error', code, msg: m });
     const other = typeof msg.userId === 'string' ? msg.userId : '';
@@ -133,6 +140,8 @@ export class Hub {
       case 'friends':
         return this.sendFriends(user.id);
       case 'friendAdd':
+        // Arkadaş kodu tahminini zorlaştırmak için dakikada 10 deneme
+        if (!this.friendAdds.take(user.id)) return err('rate_limited', 'Çok fazla deneme, biraz bekle');
         return void this.friendAdd(user, msg);
       case 'friendRespond': {
         if (!this.opts.friends.respond(user.id, other, msg.accept === true)) return err('no_request', 'İstek bulunamadı');

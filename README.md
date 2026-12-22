@@ -17,7 +17,8 @@ Android + iOS, iki oyunculu online Tetris. İki oyuncu **aynı tahtada** oynar v
 4. `cd app && flutter pub get`
 5. Testler: `cd server && npm test` ve `cd app && flutter test`
 
-Linux'ta bu bilgisayardaki kurulum: Flutter `~/development/flutter`, JDK `~/development/jdk21`, Android SDK `~/Android/Sdk`
+Linux'ta bu bilgisayardaki kurulum: Flutter `~/development/flutter`, JDK `~/development/jdk21`, Android SDK `~/Android/Sdk`,
+Node + npm `~/development/node` (sistemde npm yoksa), cloudflared `~/development/bin/cloudflared`
 (`scripts/dev-phone.sh` bu yolları varsayılan olarak kullanır, farklıysa `JAVA_HOME` / `ANDROID_HOME` ayarla).
 Windows'ta `dev-phone.sh` yerine elle: `cd server && set DEV_AUTH=1 && npm start`, ikinci terminalde
 `adb reverse tcp:8080 tcp:8080` ve `cd app && flutter run`.

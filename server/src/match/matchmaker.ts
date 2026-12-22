@@ -59,7 +59,7 @@ export class Matchmaker {
       for (const b of byAge) {
         if (b === a || taken.has(b) || b.mode !== a.mode) continue;
         const diff = Math.abs(a.user.level - b.user.level);
-        // İki tarafın da penceresine uymalı; en uzun bekleyenin penceresi esas alınır
+        // En uzun bekleyenin (en geniş) penceresi esas alınır: uzun bekleyen, yeni gelenle de eşleşebilsin
         const window = levelWindow(now - Math.min(a.since, b.since));
         if (diff <= window && diff < bestDiff) {
           best = b;

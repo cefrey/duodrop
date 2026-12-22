@@ -11,9 +11,9 @@ const LINE_POINTS = [0, 10, 30, 60, 100];
 const COMBO_CAP = 6;
 /** Üst üste bu kadar el satır silinmezse kombo biter */
 const COMBO_MISSES = 2;
-/** Hız kademesi başına yerçekimi (ms/satır): her kademe ~%8 hızlanır, en sonda 10 kat hızlı */
 /** Kaç parçada bir hız kademesi artar (oyun level'sız, sadece zamanla hızlanır) */
 const PIECES_PER_SPEED_STEP = 25;
+/** Hız kademesi başına yerçekimi (ms/satır): her kademe ~%8 hızlanır, en sonda 10 kat hızlı */
 const GRAVITY_MS = [1000, 920, 846, 779, 716, 659, 606, 558, 513, 472, 434, 400, 368, 338, 311, 286, 263, 242, 223, 205, 189, 174, 160, 147, 135, 124, 114, 105, 100];
 const LOCK_DELAY_MS = 500;
 const MAX_LOCK_RESETS = 15;

@@ -7,7 +7,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export JAVA_HOME="${JAVA_HOME:-$HOME/development/jdk21}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
-export PATH="$HOME/development/flutter/bin:$ANDROID_HOME/platform-tools:$PATH"
+# Node: sistemde npm yoksa ~/development/node kullanılır
+export PATH="$HOME/development/node/bin:$HOME/development/flutter/bin:$ANDROID_HOME/platform-tools:$PATH"
 
 adb get-state >/dev/null 2>&1 || { echo "Telefon görünmüyor: USB hata ayıklamayı aç, kabloyu tak, telefondaki izni onayla. 'adb devices' ile kontrol et."; exit 1; }
 

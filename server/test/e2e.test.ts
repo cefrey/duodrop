@@ -146,4 +146,55 @@ describe('uçtan uca', () => {
     g.ws.close();
     h.ws.close();
   });
+
+  it('aynı hesap ikinci cihazdan bağlanınca eski bağlantı kapanır', async () => {
+    const token = await login('İpek');
+    const old = client(token);
+    await old.wait('hello');
+    const closed = new Promise<number>((r) => old.ws.on('close', (code) => r(code)));
+    const cur = client(token);
+    await cur.wait('hello');
+    expect((await old.wait('error')).code).toBe('replaced');
+    expect(await closed).toBe(4001);
+    // yeni bağlantı çalışmaya devam eder
+    cur.send({ t: 'ping' });
+    expect(await cur.wait('pong')).toBeTruthy();
+    cur.ws.close();
+  });
+
+  it('çok hızlı mesaj gönderen bağlantı sınırlanır', async () => {
+    const c = client(await login('Jale'));
+    await c.wait('hello');
+    for (let i = 0; i < 200; i++) c.send({ t: 'ping' });
+    expect((await c.wait('error')).code).toBe('rate_limited');
+    expect(c.msgs.filter((m) => m.t === 'pong').length).toBeLessThan(200);
+    c.ws.close();
+  });
+
+  it('WebSocket yerine HTTP yoklama ile bağlanılır', async () => {
+    const token = await login('Kaan');
+    const open = await fetch(`http://${base}/rt/open`, { method: 'POST', headers: { authorization: `Bearer ${token}` } });
+    const { sid } = await open.json();
+    const poll = async () => (await fetch(`http://${base}/rt/poll`, { method: 'POST', headers: { 'x-sid': sid } })).json();
+    const first = await poll();
+    expect(first.msgs.map((m: any) => m.t)).toContain('hello');
+    const send = await fetch(`http://${base}/rt/send`, {
+      method: 'POST',
+      headers: { 'x-sid': sid, 'content-type': 'application/json' },
+      body: JSON.stringify({ msgs: [{ t: 'ping' }] }),
+    });
+    expect(send.status).toBe(204);
+    expect((await poll()).msgs).toEqual([{ t: 'pong' }]);
+    // aynı hesap WebSocket ile bağlanınca yoklama bağlantısı kapanır
+    const ws = client(token);
+    await ws.wait('hello');
+    expect((await poll()).msgs[0].code).toBe('replaced');
+    expect((await fetch(`http://${base}/rt/poll`, { method: 'POST', headers: { 'x-sid': sid } })).status).toBe(410);
+    ws.ws.close();
+  });
+
+  it('geçersiz token ile yoklama açılamaz', async () => {
+    const res = await fetch(`http://${base}/rt/open`, { method: 'POST', headers: { authorization: 'Bearer bad' } });
+    expect(res.status).toBe(401);
+  });
 });

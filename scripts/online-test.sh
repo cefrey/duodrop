@@ -8,6 +8,8 @@ set -euo pipefail
 # Türkçe yerel ayarda grep'in [a-z] aralıkları beklenmedik davranıyor; adres bulunamıyordu
 export LC_ALL=C
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Node: sistemde npm yoksa ~/development/node kullanılır
+export PATH="$HOME/development/node/bin:$PATH"
 CLOUDFLARED="${CLOUDFLARED:-$HOME/development/bin/cloudflared}"
 LOG=/tmp/duodrop-server.log
 TUNNEL_LOG=/tmp/duodrop-tunnel.log

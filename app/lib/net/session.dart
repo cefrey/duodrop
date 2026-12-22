@@ -234,10 +234,13 @@ class Session extends ChangeNotifier {
           match = MatchState(m, send);
         }
       case 'error':
-        if (m['code'] == 'replaced') {
-          token = null; // başka cihaz bağlandı; tekrar bağlanmaya çalışma
-        }
         lastError = m['msg'] as String?;
+        if (m['code'] == 'replaced') {
+          // Başka cihaz bağlandı: kayıtlı token da silinir, yoksa uygulama yeniden açılınca
+          // tekrar bağlanıp diğer cihazı düşürür ve iki cihaz birbirini atıp durur
+          logout();
+          return;
+        }
       case 'friends':
         friends = FriendsData.fromJson(m);
       case 'presence':
