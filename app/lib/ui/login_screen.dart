@@ -13,7 +13,6 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _name = TextEditingController();
-  late final _url = TextEditingController(text: widget.session.serverUrl);
   bool _busy = false;
   String? _error;
 
@@ -63,8 +62,6 @@ class _LoginScreenState extends State<LoginScreen> {
               textInputAction: TextInputAction.go,
               onSubmitted: (_) => _login(),
             ),
-            const SizedBox(height: 12),
-            TextField(controller: _url, decoration: _input('Sunucu adresi', Icons.dns_outlined)),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -96,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await widget.session.devLogin(_name.text.trim(), _url.text);
+      await widget.session.devLogin(_name.text.trim());
     } catch (e) {
       if (mounted) setState(() => _error = 'Sunucuya ulaşılamadı: $e');
     } finally {

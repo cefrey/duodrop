@@ -49,8 +49,8 @@ void main() {
   test('WebSocket kurulamazsa HTTP yoklamaya geçer', () async {
     final received = <Map<String, dynamic>>[];
     final server = await _fakeHosting(received);
-    SharedPreferences.setMockInitialValues({'token': 't', 'serverUrl': 'http://127.0.0.1:${server.port}'});
-    final session = Session();
+    SharedPreferences.setMockInitialValues({'token': 't'});
+    final session = Session(serverUrl: 'http://127.0.0.1:${server.port}');
     await session.load();
 
     for (var i = 0; i < 100 && !session.connected; i++) {

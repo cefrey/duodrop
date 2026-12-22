@@ -23,4 +23,5 @@ until curl -fs http://127.0.0.1:8080/health >/dev/null; do sleep 0.3; done
 echo "Sunucu hazır (log: /tmp/duodrop-server.log)"
 
 adb reverse tcp:8080 tcp:8080
-cd "$ROOT/app" && flutter run
+# Uygulama varsayılan olarak karaokedi.com/duodrop'a bağlanır; burada bilgisayardaki sunucuya yönlendirilir
+cd "$ROOT/app" && flutter run --dart-define=SERVER_URL=http://127.0.0.1:8080

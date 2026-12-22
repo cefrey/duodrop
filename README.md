@@ -28,7 +28,8 @@ Windows'ta `dev-phone.sh` yerine elle: `cd server && set DEV_AUTH=1 && npm start
 2. Kabloyu tak, telefonda çıkan "USB hata ayıklamaya izin ver" sorusunu onayla.
 3. `./scripts/dev-phone.sh`
 
-Girişte bir isim yaz; sunucu adresi `http://127.0.0.1:8080` olarak kalsın (adb reverse ile bilgisayara gider).
+Girişte bir isim yaz. Script uygulamayı `--dart-define=SERVER_URL=http://127.0.0.1:8080` ile çalıştırır (adb reverse ile bilgisayara gider);
+normal derlemeler (`flutter build apk`) her zaman `https://karaokedi.com/duodrop`'a bağlanır, kullanıcı adres girmez.
 İki kişiyle denemek için: Android emülatörü ya da ikinci bir telefon. Tek telefonla denerken diğer oyuncuyu `server/scripts/bot.ts` oynatır.
 
 ## Testler

@@ -43,6 +43,7 @@ echo
 echo "=============================================="
 echo "  Sunucu adresi:  $URL"
 echo "=============================================="
-echo "Uygulamada giriş ekranındaki 'Sunucu adresi' alanına bunu yaz."
+echo "Uygulama sunucu adresini derlemeden alır; bu sunucuya bağlanan bir APK için:"
+echo "  cd app && flutter build apk --dart-define=SERVER_URL=$URL"
 echo "Adres ilk 10-30 sn erişilemeyebilir. Kapatmak için Ctrl+C."
 wait $TUNNEL_PID

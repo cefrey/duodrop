@@ -49,9 +49,13 @@ enum Lobby { idle, queued, room, inviting }
 
 /// Giriş, sunucu bağlantısı ve lobi durumu. Uygulamanın kökünde tek örnek.
 class Session extends ChangeNotifier {
-  // Yayındaki sunucu. Geliştirmede giriş ekranından değiştirilir: USB ile bağlı telefonda
-  // `http://127.0.0.1:8080` (`adb reverse tcp:8080 tcp:8080` ile bilgisayardaki sunucuya gider)
-  String serverUrl = 'https://karaokedi.com/duodrop';
+  /// Yayındaki sunucu. Kullanıcı değiştiremez; geliştirmede derlerken verilir:
+  /// `flutter run --dart-define=SERVER_URL=http://127.0.0.1:8080` (scripts/dev-phone.sh)
+  static const defaultServerUrl = String.fromEnvironment('SERVER_URL', defaultValue: 'https://karaokedi.com/duodrop');
+
+  Session({this.serverUrl = defaultServerUrl});
+
+  final String serverUrl;
   String? token;
   UserInfo? user;
   bool connected = false;
@@ -90,16 +94,15 @@ class Session extends ChangeNotifier {
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    serverUrl = prefs.getString('serverUrl') ?? serverUrl;
+    // Eski sürümler sunucu adresini kaydediyordu; artık adres sabit. Başka sunucudan kalan
+    // token burada geçersizse ilk bağlantıda 401 alınır ve giriş ekranına dönülür.
+    await prefs.remove('serverUrl');
     token = prefs.getString('token');
     if (token != null) _connect();
     notifyListeners();
   }
 
-  Future<void> devLogin(String name, String url) async {
-    serverUrl = url.trim().replaceAll(RegExp(r'/+$'), '');
-    _useHttp = false; // yeni sunucu WebSocket'i destekleyebilir
-    _wsWorked = false;
+  Future<void> devLogin(String name) async {
     final res = await http.post(
       Uri.parse('$serverUrl/auth/dev'),
       headers: {'content-type': 'application/json'},
@@ -110,7 +113,6 @@ class Session extends ChangeNotifier {
     token = j['token'] as String;
     user = UserInfo.fromJson(j['user'] as Map<String, dynamic>);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('serverUrl', serverUrl);
     await prefs.setString('token', token!);
     _connect();
     notifyListeners();

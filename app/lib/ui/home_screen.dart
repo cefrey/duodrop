@@ -374,11 +374,6 @@ class _ProfileTab extends StatelessWidget {
                 ],
               ),
             ),
-            ListTile(
-              leading: const Icon(Icons.dns_outlined),
-              title: const Text('Sunucu'),
-              subtitle: Text(session.serverUrl),
-            ),
             ListTile(leading: const Icon(Icons.logout), title: const Text('Çıkış yap'), onTap: session.logout),
           ],
         ),
