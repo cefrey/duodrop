@@ -32,33 +32,11 @@ class _LoginScreenState extends State<LoginScreen> {
             const Center(
               child: Text('Tek tahta · iki oyuncu', style: TextStyle(color: AppColors.textDim)),
             ),
+            // MVP: isimle giriş. Google girişi (sunucuda /auth/google hazır) client ID'ler ayarlanınca eklenecek.
             const SizedBox(height: 48),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black87),
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Google girişi, Google Cloud client ID\'leri ayarlanınca açılacak.')),
-              ),
-              icon: const Text(
-                'G',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF4285F4)),
-              ),
-              label: const Text('Google ile giriş yap'),
-            ),
-            const SizedBox(height: 28),
-            const Row(
-              children: [
-                Expanded(child: Divider()),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: Text('geliştirici girişi', style: TextStyle(color: AppColors.textDim, fontSize: 12)),
-                ),
-                Expanded(child: Divider()),
-              ],
-            ),
-            const SizedBox(height: 16),
             TextField(
               controller: _name,
-              decoration: _input('Oyuncu adı', Icons.person_outline),
+              decoration: _input('İsmin', Icons.person_outline),
               textInputAction: TextInputAction.go,
               onSubmitted: (_) => _login(),
             ),
@@ -68,11 +46,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Text(_error!, style: const TextStyle(color: Colors.redAccent)),
               ),
             const SizedBox(height: 16),
-            OutlinedButton(
+            FilledButton(
               onPressed: _busy ? null : _login,
               child: _busy
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Giriş'),
+                  : const Text('Oyna'),
             ),
           ],
         ),
@@ -95,7 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await widget.session.devLogin(_name.text.trim());
     } catch (e) {
-      if (mounted) setState(() => _error = 'Sunucuya ulaşılamadı: $e');
+      if (mounted) setState(() => _error = 'Sunucuya ulaşılamadı, internet bağlantını kontrol et');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
